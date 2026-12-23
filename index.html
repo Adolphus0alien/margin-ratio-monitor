@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A股两融 · 平均维持担保比例监控 | 东方财富数据源</title>
+<style>
+:root{
+  --bg:#080c11; --panel:#0f151d; --panel2:#141c26; --line:#1e2a38; --line2:#2a3a4d;
+  --txt:#dbe6f2; --muted:#7c8da1; --dim:#53657a;
+  --cyan:#38bdf8; --blue:#3b82f6; --amber:#f5a623; --orange:#fb923c;
+  --up:#ff4d4f; --down:#00c48c; --safe:#22c55e; --danger:#ef4444;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:13px}
+body{background-image:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(56,189,248,.07),transparent 70%);min-height:100vh}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 22px 40px}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.up{color:var(--up)!important}.down{color:var(--down)!important}.flat{color:var(--muted)!important}
+.safe{color:var(--safe)!important}.watch{color:var(--amber)!important}.warn{color:var(--orange)!important}.risk{color:var(--danger)!important}
+
+/* Header */
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border:1px solid var(--line2);border-radius:9px;background:linear-gradient(145deg,#13202d,#0c1219);display:grid;place-items:center;color:var(--cyan);font-family:var(--mono);font-size:17px;font-weight:700;box-shadow:0 0 20px rgba(56,189,248,.08)}
+h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.3px}
+.sub{margin-top:4px;color:var(--muted);font-size:11.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border:1px solid var(--line2);border-radius:4px;background:var(--panel);font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--safe);box-shadow:0 0 8px var(--safe)}
+.dot.live{animation:pulse 2s infinite}
+.dot.cache{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.dot.off{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,select,input[type=number],input[type=text]{font-family:inherit;font-size:12px;color:var(--txt);background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:6px 10px;outline:none;transition:border-color .15s,background .15s}
+button{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover{border-color:var(--cyan);background:#182330}
+button:active{transform:translateY(1px)}
+button.primary{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.12);color:var(--cyan)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input:focus,select:focus{border-color:var(--cyan)}
+label.chk{display:inline-flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer;user-select:none;font-size:12px}
+label.chk input{accent-color:var(--cyan);width:13px;height:13px;cursor:pointer}
+
+/* Status banner */
+.banner{margin-top:14px;padding:9px 13px;border-radius:7px;border:1px solid var(--line);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px}
+.banner .lv{display:inline-flex;align-items:center;gap:7px;font-weight:650}
+.banner .lv .pill{padding:2px 9px;border-radius:4px;font-family:var(--mono);font-size:11px;border:1px solid currentColor}
+.banner .msg{color:var(--muted)}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:1.55fr 1fr 1fr 1fr 1fr 1fr;gap:10px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:13px 15px;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--line2)}
+.card.hero::before{background:var(--cyan)}
+.card .k{color:var(--muted);font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.card .v{font-family:var(--mono);font-size:25px;font-weight:650;margin-top:7px;letter-spacing:-.5px;line-height:1.1}
+.card.hero .v{font-size:36px}
+.card .v small{font-size:13px;font-weight:400;color:var(--muted);margin-left:2px}
+.card .d{margin-top:7px;color:var(--muted);font-size:11px;font-family:var(--mono);display:flex;gap:10px;flex-wrap:wrap}
+.tag{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:3px;border:1px solid currentColor}
+
+/* panel */
+.box{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.box-hd{padding:11px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.box-t{font-weight:620;font-size:13px;display:flex;align-items:center;gap:8px}
+.box-t::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--cyan)}
+.tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:5px 10px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:11.5px}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button.on{background:rgba(56,189,248,.16);color:var(--cyan)}
+.seg button:hover:not(.on){background:var(--panel2);color:var(--txt)}
+
+/* chart */
+.chart-area{position:relative;padding:6px 8px 4px}
+#chart{width:100%;height:360px;display:block;touch-action:none}
+#tip{position:absolute;pointer-events:none;display:none;z-index:9;background:rgba(10,16,23,.97);border:1px solid var(--line2);border-radius:7px;padding:10px 12px;min-width:205px;box-shadow:0 12px 32px rgba(0,0,0,.55);font-size:11.5px}
+#tip .td{font-family:var(--mono);color:var(--cyan);font-weight:650;margin-bottom:7px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+#tip .tr{display:flex;justify-content:space-between;gap:18px;line-height:1.8}
+#tip .tr span:first-child{color:var(--muted)}
+#tip .tr span:last-child{font-family:var(--mono)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;padding:0 16px 12px;color:var(--muted);font-size:11px}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.legend i.dash{background:none!important;border-top:2px dashed currentColor;height:0}
+
+/* settings */
+.settings{padding:14px 15px;border-top:1px solid var(--line);background:#0c1219;display:none}
+.settings.open{display:block}
+.set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.set-item label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+.set-item input[type=number]{width:100%;font-family:var(--mono)}
+.set-foot{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:11px}
+
+/* table */
+.tbl-tools{padding:10px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tbl-tools input[type=text]{width:150px}
+.tbl-scroll{overflow:auto;max-height:470px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
+thead th{position:sticky;top:0;z-index:2;background:#111925;color:var(--muted);font-weight:550;text-align:right;padding:9px 12px;border-bottom:1px solid var(--line2);cursor:pointer;user-select:none;font-size:11px}
+thead th:first-child,tbody td:first-child{text-align:left;padding-left:16px}
+thead th:hover{color:var(--cyan)}
+thead th .arw{opacity:.5;margin-left:3px;font-size:9px}
+tbody td{padding:8px 12px;text-align:right;border-bottom:1px solid #16202b;font-family:var(--mono);font-variant-numeric:tabular-nums}
+tbody tr:hover{background:#141e29}
+tbody tr:hover td:first-child{color:var(--cyan)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+
+/* footer */
+footer{margin-top:18px;color:var(--dim);font-size:11px;line-height:1.9;border-top:1px solid var(--line);padding-top:14px}
+footer .row{display:flex;gap:18px;flex-wrap:wrap}
+code{font-family:var(--mono);color:#8fa7bf;background:#111a24;padding:1px 5px;border-radius:3px;font-size:10.5px}
+@media(max-width:1120px){.kpis{grid-template-columns:repeat(3,1fr)}.card.hero{grid-column:span 3}}
+@media(max-width:700px){.wrap{padding:12px}.kpis{grid-template-columns:repeat(2,1fr)}.card.hero{grid-column:span 2}#chart{height:300px}h1{font-size:15px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="brand">
+    <div class="logo">∑</div>
+    <div>
+      <h1>A股两融 · 平均维持担保比例监控</h1>
+      <div class="sub">
+        <span class="badge"><span class="dot" id="srcDot"></span><span id="srcState">初始化</span></span>
+        <span>数据源：<a href="https://data.eastmoney.com/rzrq/zhtjday.html" target="_blank">东方财富数据中心 · 融资融券账户统计</a></span>
+        <span class="badge" id="stamp">--</span>
+      </div>
+    </div>
+  </div>
+  <div class="ctrl">
+    <label class="chk" title="开启后按设定间隔自动拉取最新数据"><input type="checkbox" id="autoChk"> 自动刷新</label>
+    <select id="autoInt" title="自动刷新间隔">
+      <option value="60">60 秒</option>
+      <option value="300" selected>5 分钟</option>
+      <option value="900">15 分钟</option>
+    </select>
+    <label class="chk" title="触发风险档位或数据更新时弹出系统通知"><input type="checkbox" id="notifyChk"> 桌面通知</label>
+    <button class="primary" id="refreshBtn">↻ 刷新数据</button>
+    <button id="setBtn">⚙ 阈值</button>
+  </div>
+</header>
+
+<div class="banner" id="banner">
+  <div class="lv" id="levelBox"><span class="pill">--</span><span>等待数据</span></div>
+  <div class="msg" id="bannerMsg">平均维持担保比例 = 全市场有负债信用账户担保物总价值 ÷ 融资融券债务总额；交易所按 T+1 披露。</div>
+</div>
+
+<div class="kpis">
+  <div class="card hero">
+    <div class="k"><span>全市场平均维持担保比例</span><span class="tag" id="heroDate">--</span></div>
+    <div class="v" id="kRatio">--<small>%</small></div>
+    <div class="d" id="kRatioD">--</div>
+  </div>
+  <div class="card">
+    <div class="k"><span>安全垫 · 距警戒线</span><span class="tag" id="padTag">--</span></div>
+    <div class="v" id="kPad">--<small>pct</small></div>
+    <div class="d" id="kPadD">--</div>
+  </div>
+  <div class="card">
+    <div class="k"><span>历史分位</span><span class="tag" id="pctTag">2012至今</span></div>
+    <div class="v" id="kPct">--<small>%</small></div>
+    <div class="d" id="kPctD">--</div>
+  </div>
+  <div class="card">
+    <div class="k"><span>两融余额</span><span class="tag">亿元</span></div>
+    <div class="v" id="kBal">--</div>
+    <div class="d" id="kBalD">--</div>
+  </div>
+  <div class="card">
+    <div class="k"><span>担保物总价值</span><span class="tag">亿元</span></div>
+    <div class="v" id="kGua">--</div>
+    <div class="d" id="kGuaD">--</div>
+  </div>
+  <div class="card">
+    <div class="k"><span>上证指数</span><span class="tag">收盘</span></div>
+    <div class="v" id="kSci">--</div>
+    <div class="d" id="kSciD">--</div>
+  </div>
+</div>
+
+<div class="box">
+  <div class="box-hd">
+    <div class="box-t">担保比例走势 <span class="badge" id="chartInfo">--</span></div>
+    <div class="tools">
+      <div class="seg" id="granSeg"><button data-g="daily" class="on">日度</button><button data-g="monthly">月度</button></div>
+      <div class="seg" id="rangeSeg">
+        <button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="6M">6M</button>
+        <button data-r="1Y" class="on">1Y</button><button data-r="3Y">3Y</button><button data-r="ALL">ALL</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="ovSci" checked> 上证指数</label>
+      <label class="chk"><input type="checkbox" id="ovBal"> 两融余额</label>
+    </div>
+  </div>
+  <div class="chart-area" id="chartArea">
+    <svg id="chart"></svg>
+    <div id="tip"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+
+  <div class="settings" id="settings">
+    <div class="set-grid">
+      <div class="set-item"><label>充裕线 ≥（%，高于此视为安全垫充足）</label><input type="number" id="thrHigh" step="1" min="130" max="500"></div>
+      <div class="set-item"><label>关注线 ≥（%，跌破进入关注）</label><input type="number" id="thrWatch" step="1" min="130" max="500"></div>
+      <div class="set-item"><label>警戒线 ≥（%，浙商金工参考 227%）</label><input type="number" id="thrWarn" step="1" min="130" max="500"></div>
+      <div class="set-item"><label>平仓参考线（%，行业常规 130%）</label><input type="number" id="thrLiq" step="1" min="80" max="300"></div>
+    </div>
+    <div class="set-foot">
+      <span>阈值保存在本机浏览器，仅用于风险分档与提示，不构成投资建议。</span>
+      <div style="display:flex;gap:8px">
+        <button id="thrReset">恢复默认</button>
+        <button class="primary" id="thrSave">保存并重算</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="box">
+  <div class="box-hd">
+    <div class="box-t">数据明细 <span class="badge" id="tblCount">--</span></div>
+    <div class="tools">
+      <input type="text" id="tblSearch" placeholder="按日期筛选 2026-12">
+      <select id="tblSize"><option value="30">近 30 条</option><option value="60" selected>近 60 条</option><option value="120">近 120 条</option><option value="99999">全部</option></select>
+      <button id="csvBtn">↓ 导出 CSV</button>
+    </div>
+  </div>
+  <div class="tbl-scroll">
+    <table id="tbl">
+      <thead><tr id="thead"></tr></thead>
+      <tbody id="tbody"><tr><td colspan="9" class="empty">加载中…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<footer>
+  <div class="row">
+    <span>数据来源：<a href="https://data.eastmoney.com/rzrq/zhtjday.html" target="_blank">东方财富 · 融资融券账户统计（每日）</a> / <a href="https://data.eastmoney.com/rzrq/zhtjmonth.html" target="_blank">（月度）</a>，原始披露方为中证数据有限责任公司。</span>
+  </div>
+  <div class="row">
+    <span>接口：<code>datacenter-web.eastmoney.com/api/data/v1/get</code> · 报表 <code>RPTA_WEB_MARGIN_DAILYTRADE</code> / <code>RPTA_WEB_MARGIN_MONTHTRADE</code> · 字段 <code>AVG_GUARANTEE_RATIO</code></span>
+  </div>
+  <div class="row">
+    <span>口径说明：平均维持担保比例为全市场有负债信用账户担保物总价值与融资融券债务总额之比；两融数据通常于次一交易日（T+1）更新，节假日顺延。涨跌数字遵循 A 股习惯：红涨绿跌；风险状态灯为绿=安全、琥珀/橙/红=风险升级。</span>
+  </div>
+</footer>
+</div>
+
+<script>
+/* ============ 内嵌真实快照（东方财富 2026-12-22 及近 60 交易日 / 24 个月），断网时降级展示 ============ */
+const SNAPSHOT = {"daily":[["2026-12-22",251.2833,22231.29513809,21941.27928411,290.01585398,65976.39169085,3603.0574,2.4552,1974327,9.7138],["2026-12-21",255.0721,22315.4644812,22028.00366931,287.46081189,67152.16130918,3624.2613,2.4436,1969795,10.2746],["2026-12-18",252.298,22260.34696197,21974.68738327,285.6595787,66272.88585068,3619.74,2.4544,1976896,9.8834],["2026-12-17",254.355,22328.87780862,22039.68259512,289.19521351,66880.59728868,3616.0424,2.4558,1981673,10.3718],["2026-12-16",254.1078,22300.75257331,22006.03499061,294.7175827,66774.11126212,3622.139,2.4512,1983981,9.8862],["2026-12-15",254.1026,22310.64851128,22012.50543218,298.1430791,66818.36874022,3627.5643,2.4489,1985668,9.4],["2026-12-14",254.0307,22313.00579904,22013.09981516,299.90598388,66910.3573957,3632.585,2.4473,1985276,9.1236],["2026-12-11",252.8109,22267.59399907,21969.6393073,297.95469177,66546.3206751,3629.0979,2.4502,1979752,8.3441],["2026-12-10",255.1025,22361.74300581,22059.68194387,302.06106195,67293.6412862,3652.7078,2.4474,1986157,10.7169],["2026-12-09",252.7603,22278.63327872,21972.44756397,306.18571475,66455.42104546,3635.0712,2.456,1985146,9.5448],["2026-12-08",254.9153,22260.23549323,21953.7179229,306.51757033,66947.77921684,3639.5948,2.4411,1982924,10.0182],["2026-12-07",249.2111,22182.43360607,21880.12901797,302.30458811,65390.13458984,3600.6209,2.4686,1979147,8.9769],["2026-12-04",251.8987,22230.30413635,21927.0672347,303.23690164,66204.01785642,3618.689,2.4576,1976148,9.6971],["2026-12-03",259.2668,22381.03288625,22074.78688451,306.24600174,68498.74937806,3664.0214,2.4242,1980123,10.6946],["2026-12-02",259.5355,22328.67573644,22022.69005678,305.98567966,68340.72709491,3667.7551,2.4179,1978846,10.9709],["2026-12-01",257.8109,22175.73392028,21874.33792472,301.39599555,67602.05708589,3653.2225,2.4157,1968026,10.8309],["2026-11-30",262.2957,22020.87853493,21720.64172633,300.2368086,68202.0766348,3674.4922,2.3795,1966531,11.846],["2026-11-27",257.2408,21437.22792664,21142.33913319,294.88879345,65432.27732534,3606.4868,2.3698,1953804,9.1625],["2026-11-26",241.1947,21346.35398736,21055.61927376,290.7347136,61236.84765711,3476.8816,2.4719,1973087,7.6151],["2026-11-25",240.5558,21504.09421655,21213.69739264,290.39682391,61468.05235713,3476.4697,2.4907,1972100,7.5205],["2026-11-24",247.0858,21717.70894917,21421.83837442,295.87057475,63643.46635236,3548.3694,2.4554,1971975,8.5349],["2026-11-23",247.0481,21711.29761186,21419.22842742,292.06918444,63660.05112438,3538.948,2.4566,1968001,7.9409],["2026-11-20",241.2481,21797.92249916,21508.47798127,289.44451789,62541.53876856,3533.7929,2.4882,1973140,7.0538],["2026-11-19",247.6947,22222.83605527,21927.30065885,295.53539642,65054.16092597,3577.6174,2.486,1988340,7.7011],["2026-11-18",249.7905,22378.26347027,22082.47954862,295.78392165,65946.87674591,3587.8317,2.4838,1994916,7.9118],["2026-11-17",249.6862,22466.02605253,22170.82050232,295.20555021,66214.09255787,3584.5794,2.4915,1993096,7.7296],["2026-11-16",250.6366,22650.13339147,22357.18192965,292.95146183,66971.63935775,3602.5698,2.4987,1992695,7.6342],["2026-11-13",255.5239,22865.2673102,22571.87340095,293.39390925,68817.93431799,3634.353,2.4879,1988280,8.2515],["2026-11-12",260.0979,23028.63796468,22738.2129338,290.42503088,70417.91244129,3655.8295,2.4779,1989776,8.9632],["2026-11-11",263.8731,23022.96648909,22731.28238304,291.68410605,71328.00696996,3680.6428,2.4518,1984312,9.0092],["2026-11-10",260.8824,22945.63996718,22656.53920908,289.1007581,70494.68362288,3663.7235,2.4594,1982739,8.742],["2026-11-09",258.4347,22892.02830548,22604.3833957,287.64490978,69729.4530615,3660.7917,2.4651,1979392,8.1538],["2026-11-06",258.0563,22833.55193406,22549.29778159,284.25415247,69610.66823709,3649.1774,2.4644,1968968,7.7524],["2026-11-05",262.6319,23073.33018816,22785.1390914,288.19109676,71450.94162551,3689.9109,2.4546,1974858,8.8142],["2026-11-04",259.3444,23004.45146694,22718.11214633,286.3393206,70258.2461095,3686.1725,2.467,1973353,8.2611],["2026-11-03",249.821,22988.6288352,22704.93286242,283.69597279,67881.61615292,3608.0976,2.5246,1979100,7.1889],["2026-11-02",251.1818,23308.4447458,23026.47410051,281.97064529,69035.22314812,3638.031,2.5398,1979798,7.4823],["2026-10-30",245.5583,23431.2672028,23152.76584365,278.50135915,67813.4510658,3599.0166,2.5897,1989231,7.5911],["2026-10-29",250.223,23849.41368844,23567.07412213,282.33956631,70165.18886029,3651.4337,2.5866,2000560,7.6395],["2026-10-28",255.3349,24120.37654719,23830.03144226,290.34510493,72137.1587317,3681.4691,2.5779,2000997,8.5364],["2026-10-27",250.4276,24097.50731696,23809.72393331,287.78338366,70864.53835698,3648.301,2.6088,2001046,7.796],["2026-10-26",255.6273,24261.76402052,23970.55098739,291.21303313,72774.01291568,3697.5199,2.5792,2001910,7.8681],["2026-10-23",257.5979,24317.52255115,24026.48702062,291.03553053,73459.24407991,3690.4753,2.5776,1995413,7.9416],["2026-10-22",250.7641,24556.89057738,24269.00990129,287.88067608,72203.89230249,3658.0256,2.6422,2007934,7.7621],["2026-10-21",256.1614,24791.30322005,24502.64636324,288.65685681,74328.09697782,3713.0277,2.6129,2007901,8.1926],["2026-10-20",256.4935,24803.42957654,24512.33033333,291.09924322,74381.75147913,3735.3704,2.5993,2008983,8.2772],["2026-10-19",255.0113,24825.41733761,24533.62740074,291.78993687,74099.10337969,3730.92,2.6089,2004774,8.2127],["2026-10-16",254.7274,24888.56473592,24596.94552773,291.61920819,74155.76899925,3716.2842,2.6213,2003815,7.8201],["2026-10-15",254.5057,25031.92038662,24741.84462993,290.07575669,74344.42759182,3707.476,2.6381,2014135,7.6064],["2026-10-14",258.6156,25350.83366817,25055.35723381,295.47643436,76339.47622125,3767.2271,2.6196,2012553,8.0028],["2026-10-13",262.1965,25458.47110067,25162.69230795,295.77879271,77827.55708555,3800.8644,2.598,2009475,8.0956],["2026-10-12",261.8183,25550.19230227,25252.87350941,297.31879287,77835.48505763,3797.2424,2.6086,2005065,7.9174],["2026-10-09",265.9338,25596.59605291,25300.46121862,296.13483429,79220.75401046,3813.7913,2.5878,1995075,7.9009],["2026-10-08",264.406,25741.62024578,25445.871601,295.74864478,79201.64192532,3811.9043,2.6078,1993850,8.2848],["2026-09-30",268.3814,25698.40982502,25404.33607452,294.0737505,80429.41683519,3842.1946,2.5733,1975750,7.9219],["2026-09-29",268.863,26089.78998406,25796.66245847,293.12752558,81322.88945699,3830.4513,2.6168,2008192,8.7904],["2026-09-28",267.7541,26106.83138902,25816.715167,290.11622201,81015.90927033,3823.6206,2.6263,2017907,8.0583],["2026-09-24",274.9498,26372.93230864,26078.48365401,294.44865462,83865.30607594,3888.3738,2.5951,2013232,8.5707],["2026-09-23",279.8228,26549.96146635,26252.91457882,297.04688753,85621.1303634,3936.5199,2.5732,2019000,9.0787],["2026-09-22",281.0204,26562.99136338,26263.35709313,299.63427025,86095.72266846,3952.128,2.563,2019965,9.7912]],"monthly":[["2026-11",262.2957,22020.88,68202.08,3674.4922,16871688],["2026-10",245.5583,23431.27,67813.45,3599.0166,16814167],["2026-09",268.3814,25698.41,80429.42,3842.1946,16767814],["2026-08",282.218,26647.32,86631.91,3986.298,16675356],["2026-07",269.5019,26113.04,81453.39,3832.2624,16584473],["2026-06",296.4359,30203.65,100590.66,4094.3972,16465915],["2026-05",285.7741,29123.91,94746.58,4068.5691,16308751],["2026-04",293.2474,27151.82,91179.79,4112.1593,16178283],["2026-03",274.4245,26086.31,81962.59,3891.8605,16049628],["2026-02",297.82,26691.8,90958.38,4162.8815,15902508],["2026-01",289.377,27152.51,89150.77,4117.9476,15801649],["2025-12",278.2625,25406.77,81157.87,3968.8401,15640198],["2025-11",272.7845,24735.5,77641.25,3888.5962,15517348],["2025-10",280.3048,24862.78,80099.17,3954.79,15398797],["2025-09",286.2435,23941.16,79307.34,3882.7774,15289476],["2025-08",289.4359,22613.1,75953.32,3857.9274,15113336],["2025-07",277.5833,19847.91,64513.86,3573.2082,14960233],["2025-06",274.6263,18504.36,59824.03,3444.4256,14857912],["2025-05",264.2106,18009.28,56401.78,3347.4873,14779019],["2025-04",261.0296,17864.91,55236.29,3279.0314,14707651],["2025-03",261.7406,19186.47,58462.57,3335.7462,14620412],["2025-02",266.0528,18982.34,59079.34,3320.8973,14497679],["2025-01",258.8324,17739.37,54477.07,3250.6007,14418079],["2024-12",260.7487,18645.54,56913.92,3351.763,14359299]]};
+
+/* ============ 配置与状态 ============ */
+const API = 'https://datacenter-web.eastmoney.com/api/data/v1/get';
+const DAILY_COLS = 'STATISTICS_DATE,AVG_GUARANTEE_RATIO,MARGIN_BALANCE,FIN_BALANCE,LOAN_BALANCE,TOTAL_GUARANTEE,SCI_CLOSE_PRICE,BALANCE_RATIO,MARGINLIAB_INVESTOR_NUM,TRADE_AMT_RATIO';
+const MONTH_COLS = 'STATISTICS_DATE,AVG_GUARANTEE_RATIO,MARGIN_BALANCE,TOTAL_GUARANTEE,SCI_CLOSE_PRICE,END_ACC_NUM';
+const DEF_THR = {high:260, watch:235, warn:220, liq:130};
+
+const S = {
+  daily: [], monthly: [],
+  gran: 'daily', range: '1Y',
+  ovSci: true, ovBal: false,
+  thr: Object.assign({}, DEF_THR),
+  sortKey: 'date', sortDir: -1,
+  source: 'init', lastUpdated: null, lastLevel: null,
+  timer: null, countdown: 0
+};
+
+const $ = id => document.getElementById(id);
+const fmt = (n, d=2) => (n==null || isNaN(n)) ? '--' : Number(n).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sign = (n, d=2, unit='') => (n==null||isNaN(n)) ? '--' : (n>0?'+':'') + fmt(n,d) + unit;
+const cls = n => n>0 ? 'up' : (n<0 ? 'down' : 'flat');
+const parseDate = s => s.length===7 ? s+'-01' : s;
+
+function loadThr(){
+  try{ const v=JSON.parse(localStorage.getItem('rzrq_thr_v1')); if(v && v.high>v.watch && v.watch>v.warn && v.warn>v.liq) S.thr=v; }catch(e){}
+}
+function saveThr(){ try{ localStorage.setItem('rzrq_thr_v1', JSON.stringify(S.thr)); }catch(e){} }
+
+/* ============ 数据转换 ============ */
+function validRatio(x){ return x.AVG_GUARANTEE_RATIO!=null && +x.AVG_GUARANTEE_RATIO>0; }
+function packDaily(x){
+  return [x.STATISTICS_DATE.slice(0,10), +x.AVG_GUARANTEE_RATIO, +x.MARGIN_BALANCE,
+    +x.FIN_BALANCE, +x.LOAN_BALANCE, +x.TOTAL_GUARANTEE, +x.SCI_CLOSE_PRICE,
+    +x.BALANCE_RATIO, +x.MARGINLIAB_INVESTOR_NUM, +x.TRADE_AMT_RATIO];
+}
+function packMonthly(x){
+  return [x.STATISTICS_DATE.slice(0,7), +x.AVG_GUARANTEE_RATIO, +x.MARGIN_BALANCE,
+    +x.TOTAL_GUARANTEE, +x.SCI_CLOSE_PRICE, +x.END_ACC_NUM];
+}
+function useSnapshot(){
+  S.daily = SNAPSHOT.daily.map(r=>r.slice());
+  S.monthly = SNAPSHOT.monthly.map(r=>r.slice());
+  S.source = 'snapshot';
+  setSource('cache','离线快照');
+}
+function setSource(type, text){
+  $('srcDot').className = 'dot ' + type;
+  $('srcState').textContent = text;
+}
+function jsonpGet(params){
+  return new Promise((resolve,reject)=>{
+    const cb = '__emcb_' + Math.random().toString(36).slice(2);
+    const url = API + '?' + params + '&callback=' + cb;
+    const sc = document.createElement('script');
+    let done = false;
+    const clean = ()=>{ try{delete window[cb];}catch(e){window[cb]=undefined;} sc.remove(); };
+    const t = setTimeout(()=>{ if(!done){done=true;clean();reject(new Error('timeout'));} }, 20000);
+    window[cb] = d => { if(done)return; done=true; clearTimeout(t); clean();
+      if(d && d.success && d.result) resolve(d.result); else reject(new Error(d&&d.message||'bad data')); };
+    sc.onerror = ()=>{ if(done)return; done=true; clearTimeout(t); clean(); reject(new Error('network')); };
+    sc.src = url; document.head.appendChild(sc);
+  });
+}
+async function fetchJSON(params){
+  try{
+    const resp = await fetch(API + '?' + params, {mode:'cors', cache:'no-store'});
+    if(!resp.ok) throw new Error('http '+resp.status);
+    const d = await resp.json();
+    if(!d || !d.success || !d.result) throw new Error(d&&d.message||'bad data');
+    return d.result;
+  }catch(e){
+    return await jsonpGet(params); // CORS 异常时降级 JSONP
+  }
+}
+async function loadAll(){
+  $('refreshBtn').disabled = true;
+  setSource('live','同步中');
+  const dParams = `reportName=RPTA_WEB_MARGIN_DAILYTRADE&columns=${DAILY_COLS}&sortColumns=STATISTICS_DATE&sortTypes=-1&source=WEB&client=WEB`;
+  const mParams = `reportName=RPTA_WEB_MARGIN_MONTHTRADE&columns=${MONTH_COLS}&pageNumber=1&pageSize=500&sortColumns=STATISTICS_DATE&sortTypes=-1&source=WEB&client=WEB`;
+  try{
+    const first = await fetchJSON(dParams + '&pageNumber=1&pageSize=500');
+    if(!first || !first.data || !first.data.length) throw new Error('empty');
+    const pages = Math.min(20, first.pages || Math.ceil(first.count/500) || 1);
+    const rest = await Promise.all(
+      Array.from({length: pages-1}, (_,i)=> fetchJSON(dParams + `&pageNumber=${i+2}&pageSize=500`).then(r=>r.data||[]).catch(()=>[]))
+    );
+    const daily = first.data.concat(...rest).filter(validRatio).map(packDaily).sort((a,b)=> b[0].localeCompare(a[0]));
+    const mRes = await fetchJSON(mParams);
+    const monthly = (mRes.data||[]).filter(validRatio).map(packMonthly).sort((a,b)=> b[0].localeCompare(a[0]));
+    S.daily = daily; S.monthly = monthly;
+    S.source = 'live'; S.lastUpdated = new Date();
+    setSource('live','已连接 · 实时');
+    checkAlert();
+  }catch(e){
+    if(!S.daily.length) useSnapshot();
+    else setSource('cache','缓存数据');
+    $('bannerMsg').textContent = '实时拉取失败（' + (e.message||'网络异常') + '），当前展示' + (S.source==='snapshot'?'内嵌快照':'本地已加载数据') + '，可稍后重试。';
+  }finally{
+    $('refreshBtn').disabled = false;
+    renderAll();
+  }
+}
+
+/* ============ 风险分档 ============ */
+function levelOf(v){
+  const t=S.thr;
+  if(v>=t.high)  return {key:'safe', cls:'safe', label:'充裕', desc:'高于充裕线，杠杆资金安全垫充足'};
+  if(v>=t.watch) return {key:'watch',cls:'watch',label:'关注',desc:'低于充裕线，安全垫收窄，留意两融余额变化'};
+  if(v>=t.warn)  return {key:'warn', cls:'warn', label:'警戒',desc:'逼近/跌破历史低分位区，融资盘风险升温'};
+  if(v>=t.liq)   return {key:'risk', cls:'risk', label:'高危',desc:'显著低于常规警戒水平，需防强制平仓连锁反应'};
+  return {key:'break', cls:'risk', label:'破线',desc:'低于行业常规平仓参考线，极端风险'};
+}
+function checkAlert(){
+  if(!S.daily.length) return;
+  const cur = S.daily[0], lv = levelOf(cur[1]);
+  if('Notification' in window && Notification.permission==='granted' && $('notifyChk').checked){
+    if(S.lastLevel && S.lastLevel!==lv.key){
+      new Notification('两融担保比例档位变化 · ' + lv.label, {
+        body: `${cur[0]} 平均维持担保比例 ${fmt(cur[1])}%，${lv.desc}`
+      });
+    }
+  }
+  S.lastLevel = lv.key;
+}
+
+/* ============ 顶部 KPI ============ */
+function pctl(sortedArr, v){
+  if(!sortedArr.length) return null;
+  let lo=0, hi=sortedArr.length;
+  while(lo<hi){ const mid=(lo+hi)>>1; if(sortedArr[mid]<v) lo=mid+1; else hi=mid; }
+  return lo/sortedArr.length*100;
+}
+function renderKPI(){
+  const d = S.daily;
+  if(!d.length) return;
+  const cur = d[0], prev = d[1] || null;
+  const ratio = cur[1], diff = prev ? ratio-prev[1] : null;
+  const lv = levelOf(ratio);
+
+  $('heroDate').textContent = cur[0];
+  $('kRatio').innerHTML = fmt(ratio) + '<small>%</small>';
+  $('kRatio').className = 'v ' + lv.cls;
+  $('kRatioD').innerHTML = prev
+    ? `<span class="${cls(diff)}">${sign(diff)} pct</span><span>前值 ${fmt(prev[1])}% (${prev[0]})</span>`
+    : '<span>暂无前值</span>';
+
+  const pad = ratio - S.thr.watch;
+  $('kPad').innerHTML = sign(pad) + '<small>pct</small>';
+  $('kPad').className = 'v ' + (pad>=20?'safe':pad>=0?'watch':'risk');
+  $('padTag').textContent = '警戒线 ' + S.thr.watch + '%';
+  $('kPadD').innerHTML = `<span>距充裕线 ${S.thr.high}%：${sign(ratio-S.thr.high)}</span>`;
+
+  const vals = d.map(x=>x[1]).filter(v=>v>0).sort((a,b)=>a-b);
+  const vals3y = d.slice(0,730).map(x=>x[1]).filter(v=>v>0).sort((a,b)=>a-b);
+  const pAll = pctl(vals, ratio);
+  const p3y = pctl(vals3y, ratio);
+  $('kPct').innerHTML = fmt(pAll,1) + '<small>%</small>';
+  $('kPct').className = 'v';
+  $('pctTag').textContent = '近 ' + (vals.length/245).toFixed(1) + ' 年';
+  $('kPctD').innerHTML = `<span>近3年分位 ${fmt(p3y,1)}%</span><span>中位 ${fmt(vals[Math.floor(vals.length/2)])}%</span>`;
+
+  $('kBal').textContent = fmt(cur[2],0);
+  $('kBal').className = 'v';
+  const balD = prev ? cur[2]-prev[2] : null;
+  $('kBalD').innerHTML = balD==null ? '<span>--</span>' :
+    `<span class="${cls(balD)}">${sign(balD,1)} 亿</span><span>占流通市值 ${fmt(cur[7])}%</span>`;
+
+  $('kGua').textContent = fmt(cur[5],0);
+  $('kGua').className = 'v';
+  const guaD = prev ? cur[5]-prev[5] : null;
+  $('kGuaD').innerHTML = guaD==null ? '<span>--</span>' :
+    `<span class="${cls(guaD)}">${sign(guaD,1)} 亿</span><span>融资 ${fmt(cur[3],0)} / 融券 ${fmt(cur[4],1)}</span>`;
+
+  $('kSci').textContent = fmt(cur[6]);
+  $('kSci').className = 'v';
+  const sciD = prev ? cur[6]-prev[6] : null;
+  const sciP = prev ? (cur[6]/prev[6]-1)*100 : null;
+  $('kSciD').innerHTML = sciD==null ? '<span>--</span>' :
+    `<span class="${cls(sciD)}">${sign(sciD)} (${sign(sciP)}%)</span>`;
+
+  $('levelBox').innerHTML = `<span class="pill ${lv.cls}">${lv.label}</span><span>${lv.desc}</span>`;
+  const lagDays = Math.floor((Date.now() - new Date(parseDate(cur[0])).getTime())/86400000);
+  $('stamp').textContent = '数据截至 ' + cur[0] + (lagDays>3 ? ' · 滞后 '+lagDays+' 天' : '');
+  $('bannerMsg').textContent = S.source==='live'
+    ? `已同步东方财富最新数据 · 两融余额 ${fmt(cur[2],0)} 亿 · 担保物 ${fmt(cur[5],0)} 亿 · 有负债投资者 ${fmt(cur[8]/10000,2)} 万`
+    : '当前展示内嵌真实快照，点击「刷新数据」可获取最新值。';
+}
+
+/* ============ 图表 ============ */
+function getSeries(){
+  const src = S.gran==='daily' ? S.daily : S.monthly;
+  if(!src.length) return [];
+  if(S.range==='ALL') return src.slice();
+  const months = { '1M':1, '3M':3, '6M':6, '1Y':12, '3Y':36 }[S.range] || 12;
+  const last = parseDate(src[0][0]);
+  const dt = new Date(last + 'T12:00:00'); dt.setMonth(dt.getMonth()-months);
+  const full = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+  const cut = full.slice(0, S.gran==='monthly'?7:10);
+  return src.filter(x=> x[0]>=cut);
+}
+function niceStep(span, n=5){
+  const raw = span/n, pow = Math.pow(10, Math.floor(Math.log10(raw||1)));
+  const norm = raw/pow;
+  return (norm<=1?1:norm<=2?2:norm<=2.5?2.5:norm<=5?5:10)*pow;
+}
+function renderChart(){
+  const rows = getSeries().slice().reverse();
+  const svg = $('chart'), area = $('chartArea');
+  const W = Math.max(320, area.clientWidth - 16), H = area.clientWidth<600 ? 300 : 360;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.height = H+'px';
+  if(rows.length<2){ svg.innerHTML=''; return; }
+
+  const M = {l:56, r: S.ovSci||S.ovBal ? 66 : 26, t:20, b:32};
+  const iw = W-M.l-M.r, ih = H-M.t-M.b;
+  const ratios = rows.map(r=>r[1]).filter(v=>v!=null);
+  let vmin = Math.min(...ratios, S.thr.warn, S.thr.liq), vmax = Math.max(...ratios, S.thr.high);
+  const st = niceStep(vmax-vmin, 5);
+  vmin = Math.floor((vmin-4)/st)*st; vmax = Math.ceil((vmax+4)/st)*st;
+  const X = i => M.l + i/(rows.length-1)*iw;
+  const Y = v => M.t + (vmax-v)/(vmax-vmin)*ih;
+
+  const ovKey = S.ovSci ? 6 : (S.ovBal ? 2 : null);
+  const ovVals = ovKey ? rows.map(r=>r[ovKey]).filter(v=>v!=null) : [];
+  let ovMin=0, ovMax=1;
+  if(ovVals.length){
+    ovMin = Math.min(...ovVals), ovMax = Math.max(...ovVals);
+    const pad = (ovMax-ovMin)*0.12 || 1; ovMin-=pad; ovMax+=pad;
+  }
+  const Y2 = v => M.t + (ovMax-v)/(ovMax-ovMin)*ih;
+
+  let h = '';
+  // 网格与左轴
+  for(let v=vmin; v<=vmax+st*0.01; v+=st){
+    const y=Y(v);
+    h += `<line x1="${M.l}" y1="${y}" x2="${W-M.r}" y2="${y}" stroke="#1a2431" stroke-width="1"/>`;
+    h += `<text x="${M.l-8}" y="${y+4}" text-anchor="end" fill="#64778c" font-size="10.5" font-family="var(--mono)">${fmt(v,0)}%</text>`;
+  }
+  // 右轴
+  if(ovKey){
+    for(let k=0;k<=4;k++){
+      const v = ovMin + (ovMax-ovMin)*k/4, y=Y2(v);
+      h += `<text x="${W-M.r+8}" y="${y+4}" fill="${S.ovSci?'#a78bfa':'#34d399'}" font-size="10" font-family="var(--mono)">${fmt(v, S.ovSci?0:0)}</text>`;
+    }
+  }
+  // X 轴刻度
+  const ticks = Math.min(7, Math.floor(iw/95));
+  for(let k=0;k<ticks;k++){
+    const i = Math.round(k*(rows.length-1)/(ticks-1));
+    const x=X(i), lbl=rows[i][0].slice(2, S.gran==='monthly'?7:10);
+    h += `<text x="${x}" y="${H-10}" text-anchor="${k===0?'start':k===ticks-1?'end':'middle'}" fill="#64778c" font-size="10" font-family="var(--mono)">${lbl}</text>`;
+  }
+  // 风险线
+  const lines = [
+    {v:S.thr.high, c:'#22c55e', t:'充裕 '+S.thr.high+'%', dash:'3 4'},
+    {v:227, c:'#f5a623', t:'融资盘加速 227%', dash:'6 4'},
+    {v:S.thr.warn, c:'#fb923c', t:'警戒 '+S.thr.warn+'%', dash:'3 4'},
+    {v:S.thr.liq, c:'#ef4444', t:'平仓 '+S.thr.liq+'%', dash:'3 4'}
+  ];
+  const visible = lines.filter(L=>L.v>=vmin && L.v<=vmax)
+    .map(L=>({...L, y:Y(L.v)})).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<visible.length;i++){
+    if(visible[i].y - visible[i-1].y < 14) visible[i].ly = visible[i-1].y + 14;
+  }
+  visible.forEach(L=>{
+    const ly = L.ly != null ? L.ly : L.y - 4;
+    h += `<line x1="${M.l}" y1="${L.y}" x2="${W-M.r}" y2="${L.y}" stroke="${L.c}" stroke-opacity=".5" stroke-width="1" stroke-dasharray="${L.dash}"/>`;
+    h += `<text x="${W-M.r-7}" y="${ly}" text-anchor="end" fill="${L.c}" fill-opacity=".92" stroke="#0f151d" stroke-width="3" paint-order="stroke" font-size="9.5" font-family="var(--mono)">${L.t}</text>`;
+  });
+
+  // 叠加线
+  if(ovKey){
+    const pts = rows.map((r,i)=> r[ovKey]==null?null:`${X(i).toFixed(1)},${Y2(r[ovKey]).toFixed(1)}`).filter(Boolean).join(' ');
+    h += `<polyline points="${pts}" fill="none" stroke="${S.ovSci?'#a78bfa':'#34d399'}" stroke-width="1.4" stroke-opacity=".75" stroke-linejoin="round"/>`;
+  }
+  // 主面积 + 折线
+  const pts = rows.map((r,i)=> `${X(i).toFixed(1)},${Y(r[1]).toFixed(1)}`).join(' ');
+  const areaPts = `${M.l},${M.t+ih} ${pts} ${X(rows.length-1).toFixed(1)},${M.t+ih}`;
+  h += `<defs><linearGradient id="gFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8" stop-opacity=".26"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/></linearGradient></defs>`;
+  h += `<polygon points="${areaPts}" fill="url(#gFill)"/>`;
+  h += `<polyline points="${pts}" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const last = rows[rows.length-1];
+  h += `<circle cx="${X(rows.length-1)}" cy="${Y(last[1])}" r="4" fill="#38bdf8" stroke="#080c11" stroke-width="2"/>`;
+  // 悬停层
+  h += `<g id="cross" style="display:none"><line id="crossV" y1="${M.t}" y2="${M.t+ih}" stroke="#7c8da1" stroke-width="1" stroke-dasharray="3 3"/><circle id="crossDot" r="4.5" fill="#080c11" stroke="#38bdf8" stroke-width="2"/></g>`;
+  h += `<rect id="hit" x="${M.l}" y="${M.t}" width="${iw}" height="${ih}" fill="transparent"/>`;
+  svg.innerHTML = h;
+
+  // 图例
+  let lg = `<span><i style="background:#38bdf8"></i>平均维持担保比例（左轴 %）</span>`
+    + `<span class="watch"><i class="dash" style="color:#f5a623"></i>227% 融资盘加速参考线</span>`
+    + `<span class="safe"><i class="dash" style="color:#22c55e"></i>充裕线 ${S.thr.high}%</span>`
+    + `<span class="warn"><i class="dash" style="color:#fb923c"></i>警戒线 ${S.thr.warn}%</span>`;
+  if(S.ovSci) lg += `<span><i style="background:#a78bfa"></i>上证指数（右轴）</span>`;
+  if(S.ovBal) lg += `<span><i style="background:#34d399"></i>两融余额 · 亿元（右轴）</span>`;
+  $('legend').innerHTML = lg;
+  $('chartInfo').textContent = `${rows[0][0]} ~ ${rows[rows.length-1][0]} · ${rows.length} 条`;
+
+  // 交互
+  const hit = $('hit'), cross = $('cross'), crossV = $('crossV'), crossDot = $('crossDot'), tip = $('tip');
+  hit.addEventListener('mousemove', e=>{
+    const rect = svg.getBoundingClientRect();
+    const px = (e.clientX-rect.left) * (W/rect.width);
+    const idx = Math.max(0, Math.min(rows.length-1, Math.round((px-M.l)/iw*(rows.length-1))));
+    const r = rows[idx], x = X(idx), y = Y(r[1]);
+    cross.style.display=''; crossV.setAttribute('x1',x); crossV.setAttribute('x2',x);
+    crossDot.setAttribute('cx',x); crossDot.setAttribute('cy',y);
+    const prev = rows[idx-1];
+    const diff = prev ? r[1]-prev[1] : null;
+    let body = `<div class="td">${r[0]}</div>`
+      + `<div class="tr"><span>平均担保比例</span><span class="${levelOf(r[1]).cls}">${fmt(r[1])}%</span></div>`;
+    if(diff!=null) body += `<div class="tr"><span>日变动</span><span class="${cls(diff)}">${sign(diff)} pct</span></div>`;
+    body += `<div class="tr"><span>两融余额</span><span>${fmt(r[2],1)} 亿</span></div>`;
+    if(S.gran==='daily'){
+      body += `<div class="tr"><span>担保物总价值</span><span>${fmt(r[5],1)} 亿</span></div>`;
+      body += `<div class="tr"><span>占流通市值</span><span>${fmt(r[7])}%</span></div>`;
+    }
+    body += `<div class="tr"><span>上证指数</span><span>${fmt(r[6])}</span></div>`;
+    tip.innerHTML = body;
+    tip.style.display='block';
+    const left = (x/W)*rect.width + 16;
+    const flip = left + 220 > rect.width;
+    tip.style.left = (flip ? Math.max(4,(x/W)*rect.width - 225) : left) + 'px';
+    tip.style.top = Math.max(6, Math.min(rect.height-180, (y/H)*rect.height - 40)) + 'px';
+  });
+  hit.addEventListener('mouseleave', ()=>{ cross.style.display='none'; tip.style.display='none'; });
+}
+
+/* ============ 明细表 ============ */
+const COLS = [
+  {k:'date', t:'日期', get:r=>r[0], cls:''},
+  {k:'ratio',t:'平均担保比例', get:r=>r[1], fmt:r=>fmt(r[1])+'%', cell:r=>`<span class="${levelOf(r[1]).cls}">${fmt(r[1])}%</span>`},
+  {k:'diff', t:'日变动(pct)', get:r=>{const i=S.daily===curSrc()?S.daily.indexOf(r):-1; return i>=0&&S.daily[i+1]?r[1]-S.daily[i+1][1]:null;}, fmt:v=>sign(v), cell:r=>{const p=prevOf(r); return p==null?'--':`<span class="${cls(r[1]-p[1])}">${sign(r[1]-p[1])}</span>`;}},
+  {k:'bal',  t:'两融余额(亿)', get:r=>r[2], fmt:r=>fmt(r[2],1)},
+  {k:'gua',  t:'担保物总价值(亿)', get:r=>r[S.gran==='daily'?5:3], fmt:r=>fmt(r[S.gran==='daily'?5:3],1)},
+  {k:'br',   t:'占流通市值(%)', get:r=>S.gran==='daily'?r[7]:null, fmt:r=>S.gran==='daily'?fmt(r[7]):'--'},
+  {k:'sci',  t:'上证指数', get:r=>r[6], fmt:r=>fmt(r[6])},
+  {k:'scid', t:'指数涨跌(%)', get:r=>{const p=prevOf(r); return p?(r[6]/p[6]-1)*100:null;}, cell:r=>{const p=prevOf(r); return p?`<span class="${cls(r[6]-p[6])}">${sign((r[6]/p[6]-1)*100)}%</span>`:'--';}},
+  {k:'inv',  t:S.gran==='daily'?'有负债投资者(万)':'期末账户数(万)', get:r=>S.gran==='daily'?(r[8]?r[8]/10000:null):(r[5]?r[5]/10000:null), fmt:r=>fmt(S.gran==='daily'?(r[8]?r[8]/10000:null):(r[5]?r[5]/10000:null),2)}
+];
+function curSrc(){ return S.gran==='daily'?S.daily:S.monthly; }
+function prevOf(r){
+  const src=curSrc(), i=src.indexOf(r);
+  return i>=0 ? (src[i+1]||null) : null;
+}
+function tableRows(){
+  let rows = curSrc().slice();
+  const q = $('tblSearch').value.trim();
+  if(q) rows = rows.filter(r=>r[0].includes(q));
+  const k = S.sortKey, dir = S.sortDir;
+  const col = COLS.find(c=>c.k===k) || COLS[0];
+  rows.sort((a,b)=>{
+    const va=col.get(a), vb=col.get(b);
+    if(va==null && vb==null) return 0;
+    if(va==null) return 1; if(vb==null) return -1;
+    return (typeof va==='string' ? va.localeCompare(vb) : va-vb)*dir;
+  });
+  const lim = +$('tblSize').value;
+  return rows.slice(0, lim);
+}
+function renderTable(){
+  $('thead').innerHTML = COLS.map(c=>`<th data-k="${c.k}">${c.t}<span class="arw">${S.sortKey===c.k?(S.sortDir===-1?'▼':'▲'):'↕'}</span></th>`).join('');
+  const rows = tableRows();
+  $('tblCount').textContent = `显示 ${rows.length} / ${curSrc().length} 条 · ${S.gran==='daily'?'日度':'月度'}`;
+  if(!rows.length){ $('tbody').innerHTML = '<tr><td colspan="9" class="empty">无匹配数据</td></tr>'; return; }
+  $('tbody').innerHTML = rows.map(r=>'<tr>' + COLS.map(c=>`<td>${c.cell ? c.cell(r) : (c.fmt?c.fmt(r):c.get(r))}</td>`).join('') + '</tr>').join('');
+}
+function exportCSV(){
+  const rows = tableRows();
+  const head = COLS.map(c=>c.t).join(',');
+  const body = rows.map(r=>COLS.map(c=>{
+    const v = c.get(r);
+    return v==null ? '' : (typeof v==='number' ? v.toFixed(4) : '"'+String(v)+'"');
+  }).join(',')).join('\n');
+  const blob = new Blob(['\ufeff'+head+'\n'+body], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `A股两融平均担保比例_${S.gran}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+/* ============ 渲染总控 & 事件 ============ */
+function renderAll(){ renderKPI(); renderChart(); renderTable(); }
+function resetCountdown(){
+  S.countdown = +$('autoInt').value;
+  $('autoChk').title = `自动刷新 · ${S.countdown}s 后`;
+  if(S.timer) $('refreshBtn').textContent = `↻ 刷新 (${S.countdown}s)`;
+}
+
+$('refreshBtn').onclick = loadAll;
+$('granSeg').onclick = e=>{ const b=e.target.closest('button'); if(!b)return;
+  S.gran=b.dataset.g; [...$('granSeg').children].forEach(x=>x.classList.toggle('on',x===b)); renderAll(); };
+$('rangeSeg').onclick = e=>{ const b=e.target.closest('button'); if(!b)return;
+  S.range=b.dataset.r; [...$('rangeSeg').children].forEach(x=>x.classList.toggle('on',x===b)); renderChart(); };
+$('ovSci').onchange = e=>{ S.ovSci=e.target.checked; if(S.ovSci){S.ovBal=false;$('ovBal').checked=false;} renderChart(); };
+$('ovBal').onchange = e=>{ S.ovBal=e.target.checked; if(S.ovBal){S.ovSci=false;$('ovSci').checked=false;} renderChart(); };
+$('setBtn').onclick = ()=>$('settings').classList.toggle('open');
+$('thrSave').onclick = ()=>{
+  const v={high:+$('thrHigh').value, watch:+$('thrWatch').value, warn:+$('thrWarn').value, liq:+$('thrLiq').value};
+  if(!(v.high>v.watch && v.watch>v.warn && v.warn>v.liq)){ alert('需满足：充裕线 > 关注线 > 警戒线 > 平仓线'); return; }
+  S.thr=v; saveThr(); renderAll(); $('settings').classList.remove('open'); checkAlert();
+};
+$('thrReset').onclick = ()=>{ S.thr=Object.assign({},DEF_THR); saveThr(); fillThr(); renderAll(); };
+function fillThr(){ $('thrHigh').value=S.thr.high; $('thrWatch').value=S.thr.watch; $('thrWarn').value=S.thr.warn; $('thrLiq').value=S.thr.liq; }
+$('thead').onclick = e=>{ const th=e.target.closest('th'); if(!th)return;
+  const k=th.dataset.k; if(S.sortKey===k) S.sortDir=-S.sortDir; else {S.sortKey=k;S.sortDir=-1;}
+  renderTable(); };
+$('tblSearch').oninput = renderTable;
+$('tblSize').onchange = renderTable;
+$('csvBtn').onclick = exportCSV;
+$('notifyChk').onchange = async e=>{
+  if(e.target.checked && 'Notification' in window && Notification.permission!=='granted'){
+    const p = await Notification.requestPermission();
+    if(p!=='granted'){ e.target.checked=false; alert('浏览器未授权桌面通知'); }
+  }
+};
+$('autoChk').onchange = e=>{ if(e.target.checked){ startTimer(); resetCountdown(); } else { stopTimer(); $('refreshBtn').textContent = '↻ 刷新数据'; } };
+$('autoInt').onchange = ()=>{ resetCountdown(); if(S.timer) startTimer(); };
+function stopTimer(){ clearInterval(S.timer); S.timer=null; }
+function startTimer(){
+  stopTimer();
+  S.timer = setInterval(()=>{
+    if(document.hidden) return;
+    S.countdown--;
+    if(S.countdown<=0){ resetCountdown(); loadAll(); }
+    else { $('autoChk').title = `自动刷新 · ${S.countdown}s 后`; $('refreshBtn').textContent = `↻ 刷新 (${S.countdown}s)`; }
+  },1000);
+}
+let lastChartW = 0;
+function onResize(){
+  const w = $('chartArea').clientWidth;
+  if(w && Math.abs(w-lastChartW)>2){ lastChartW=w; renderChart(); }
+}
+if(window.ResizeObserver) new ResizeObserver(onResize).observe($('chartArea'));
+else window.addEventListener('resize', onResize);
+document.addEventListener('keydown', e=>{ if(e.key.toLowerCase()==='r' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) loadAll(); });
+
+/* ============ 启动 ============ */
+loadThr(); fillThr();
+useSnapshot(); renderAll();
+resetCountdown();
+loadAll();
+</script>
+</body>
+</html>
